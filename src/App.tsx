@@ -996,7 +996,7 @@ export default function App() {
           <div className="glass-card rounded-2xl p-3 sm:p-3.5 shadow-glass dark:shadow-glass-dark hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="font-heading text-xs font-semibold text-slate-500 dark:text-slate-400">
-                จำนวน MO 2569
+                จำนวน MO
               </span>
               <div className="h-7 w-7 rounded-xl bg-sky-100 dark:bg-sky-500/20 text-sky-600 dark:text-sky-400 flex items-center justify-center">
                 <ClipboardList className="h-4 w-4" />
@@ -1071,7 +1071,7 @@ export default function App() {
           <div className="sm:col-span-2 lg:col-span-1 rounded-2xl p-3 sm:p-3.5 bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700 text-white shadow-xl shadow-emerald-600/25 hover:-translate-y-0.5 transition duration-200 flex items-center justify-between gap-2.5 relative overflow-hidden">
             <div className="absolute -right-6 -bottom-6 h-24 w-24 rounded-full bg-white/10 blur-xl pointer-events-none" />
             <div className="z-10">
-              <span className="font-heading text-xs font-semibold text-emerald-100">% ปิด MO 69</span>
+              <span className="font-heading text-xs font-semibold text-emerald-100">% ปิด MO</span>
               <div className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-none mt-1 tabular-nums">
                 {totals.rate.toFixed(2)}%
               </div>

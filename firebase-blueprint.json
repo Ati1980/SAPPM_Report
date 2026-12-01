@@ -1,0 +1,213 @@
+{
+  "entities": {
+    "SapDataset": {
+      "title": "SapDataset",
+      "description": "Metadata header for the active cloud-synced SAP-PM MO Excel/CSV dataset.",
+      "type": "object",
+      "properties": {
+        "datasetId": {
+          "type": "string",
+          "description": "Dataset document identifier (e.g., latest).",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Sanitized Excel or CSV file name.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "currentSheetName": {
+          "type": "string",
+          "description": "Selected worksheet name from the workbook.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "uploadedAt": {
+          "type": "string",
+          "description": "Formatted Thai timestamp string for display.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "uploadVersion": {
+          "type": "string",
+          "description": "Unique identifier for the current upload batch.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "totalRecords": {
+          "type": "integer",
+          "description": "Total number of MORecord items across all chunks."
+        },
+        "chunkCount": {
+          "type": "integer",
+          "description": "Total number of chunk documents in this uploadVersion."
+        },
+        "matchedColumns": {
+          "type": "object",
+          "description": "Map of canonical SAP-PM column keys to matched spreadsheet header names."
+        },
+        "uploadedByUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the Admin who uploaded the dataset.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the dataset upload."
+        }
+      },
+      "required": [
+        "datasetId",
+        "fileName",
+        "currentSheetName",
+        "uploadedAt",
+        "uploadVersion",
+        "totalRecords",
+        "chunkCount",
+        "matchedColumns",
+        "uploadedByUid",
+        "updatedAt"
+      ]
+    },
+    "SapDatasetChunk": {
+      "title": "SapDatasetChunk",
+      "description": "A bounded slice (up to 250 items) of parsed SAP-PM MORecord entries belonging to a SapDataset.",
+      "type": "object",
+      "properties": {
+        "datasetId": {
+          "type": "string",
+          "description": "Parent dataset identifier.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uploadVersion": {
+          "type": "string",
+          "description": "Upload version matching the parent SapDataset.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chunkIndex": {
+          "type": "integer",
+          "description": "Zero-based index of this chunk."
+        },
+        "records": {
+          "type": "array",
+          "description": "Bounded array (1..250) of parsed MORecord objects."
+        },
+        "uploadedByUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the Admin uploader.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when this chunk was written."
+        }
+      },
+      "required": [
+        "datasetId",
+        "uploadVersion",
+        "chunkIndex",
+        "records",
+        "uploadedByUid",
+        "createdAt"
+      ]
+    },
+    "SapCodeMappingConfig": {
+      "title": "SapCodeMappingConfig",
+      "description": "Shared SAP-PM Planner Group / Functional Location code-to-department mapping table.",
+      "type": "object",
+      "properties": {
+        "mapping": {
+          "type": "object",
+          "description": "Dictionary mapping uppercase SAP codes to Thai department names."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the Admin who updated the mapping.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last mapping update."
+        }
+      },
+      "required": [
+        "mapping",
+        "updatedByUid",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Delegated Admin role entry granting upload and department-mapping permissions.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the authorized admin.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedByUid": {
+          "type": "string",
+          "description": "UID of the primary Admin who granted access.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the admin entry was created."
+        }
+      },
+      "required": [
+        "uid",
+        "grantedByUid",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/sapDatasets/{datasetId}": {
+      "schema": {
+        "$ref": "#/entities/SapDataset"
+      },
+      "description": "Active SAP-PM dashboard dataset metadata header (non-PII operational summary metadata)."
+    },
+    "/sapDatasets/{datasetId}/chunks/{chunkId}": {
+      "schema": {
+        "$ref": "#/entities/SapDatasetChunk"
+      },
+      "description": "Chunked MORecord slices (up to 250 records per doc) linked to a SapDataset uploadVersion."
+    },
+    "/sapConfig/{configId}": {
+      "schema": {
+        "$ref": "#/entities/SapCodeMappingConfig"
+      },
+      "description": "Shared department code mapping configuration."
+    },
+    "/admins/{adminUid}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Authorized admin role registry."
+    }
+  }
+}

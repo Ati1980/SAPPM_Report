@@ -19,9 +19,16 @@ import {
   ShieldCheck,
   Sun,
   Table2,
+  Trash2,
   TrendingUp,
   Upload,
 } from 'lucide-react';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import {
   DEFAULT_CODE_MAPPING,
   THEME_KEY,
@@ -35,6 +42,7 @@ import type {
   ToastItem,
 } from './types/sap';
 import {
+  clearUploadedDataFromDB,
   computeDashboardData,
   exportDepartmentToExcel,
   exportSummaryToExcel,
@@ -49,9 +57,17 @@ import {
   saveCodeMappingToStorage,
   saveUploadedDataToDB,
 } from './utils/sapEngine';
+import { auth, googleProvider, verifyUserIsAdmin } from './firebase';
+import {
+  clearSapDatasetInFirestore,
+  saveSharedCodeMappingToFirestore,
+  subscribeToLatestSapDataset,
+  subscribeToSharedCodeMapping,
+  uploadSapDatasetToFirestore,
+} from './services/sapFirestoreService';
 import { TactileButton } from './components/TactileButton';
 import { ClosureChart } from './components/ClosureChart';
-import { PinModal } from './components/PinModal';
+import { AdminAuthModal } from './components/AdminAuthModal';
 import { DrillDownModal } from './components/DrillDownModal';
 import { MappingModal } from './components/MappingModal';
 import { MobileDeptCards } from './components/MobileDeptCards';
@@ -65,8 +81,10 @@ export default function App() {
   const [clockText, setClockText] = useState<string>(() => getThaiTimestamp());
 
   // Admin & Modals
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [isPinModalOpen, setIsPinModalOpen] = useState(false);
+  const [isCheckingAdminRole, setIsCheckingAdminRole] = useState(true);
+  const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [isMappingModalOpen, setIsMappingModalOpen] = useState(false);
   const [drillDeptName, setDrillDeptName] = useState<string | null>(null);
 
@@ -80,8 +98,11 @@ export default function App() {
   const [matchedColumns, setMatchedColumns] = useState<Record<string, string>>({});
   const [codeMapping, setCodeMapping] = useState<Record<string, string>>(() => loadSavedCodeMapping());
 
-  // Upload & Drag state
+  // Upload, Sync & Drag state
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [isClearingData, setIsClearingData] = useState(false);
+  const [isFirebaseSyncing, setIsFirebaseSyncing] = useState(true);
   const [isGlobalDrag, setIsGlobalDrag] = useState(false);
   const [isDropZoneHover, setIsDropZoneHover] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -135,9 +156,41 @@ export default function App() {
     return () => clearInterval(timer);
   }, []);
 
-  // Restore saved Excel dataset from IndexedDB on mount
+  // Firebase Auth listener & Admin role verification
+  useEffect(() => {
+    let active = true;
+    const unsub = onAuthStateChanged(auth, async (user) => {
+      if (!active) return;
+      setFirebaseUser(user);
+      if (!user) {
+        setIsAdmin(false);
+        setIsCheckingAdminRole(false);
+        return;
+      }
+      setIsCheckingAdminRole(true);
+      try {
+        const adminOk = await verifyUserIsAdmin(user);
+        if (!active) return;
+        setIsAdmin(adminOk);
+      } catch (err) {
+        console.error('Admin verification failed:', err);
+        if (!active) return;
+        setIsAdmin(false);
+      } finally {
+        if (active) setIsCheckingAdminRole(false);
+      }
+    });
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, []);
+
+  // Real-time Firestore subscriptions (all visitors & devices see uploaded data)
   useEffect(() => {
     let mounted = true;
+
+    // Fast offline/initial local cache restore while Firestore connects
     loadUploadedDataFromDB().then((saved) => {
       if (!mounted) return;
       if (saved && Array.isArray(saved.rawRecords) && saved.rawRecords.length > 0) {
@@ -149,10 +202,59 @@ export default function App() {
         setRawRecords(saved.rawRecords);
       }
     });
+
+    const unsubDataset = subscribeToLatestSapDataset({
+      onSyncing: (syncing) => {
+        if (mounted) setIsFirebaseSyncing(syncing);
+      },
+      onDataset: (payload) => {
+        if (!mounted) return;
+        if (payload && Array.isArray(payload.rawRecords) && payload.rawRecords.length > 0) {
+          setIsDemo(false);
+          setFileName(payload.fileName || 'Uploaded_Data.xlsx');
+          setCurrentSheetName(payload.currentSheetName || '');
+          setUploadedAt(payload.uploadedAt || '');
+          setMatchedColumns(payload.matchedColumns || {});
+          setRawRecords(payload.rawRecords);
+          void saveUploadedDataToDB(payload);
+        } else {
+          setIsDemo(true);
+          setFileName('');
+          setCurrentSheetName('');
+          setUploadedAt('');
+          setMatchedColumns({});
+          setRawRecords([]);
+          setValidSheets([]);
+          void clearUploadedDataFromDB();
+        }
+      },
+      onError: (err) => {
+        if (!mounted) return;
+        console.error('Firestore dataset subscription error:', err);
+        const msg = err.message.toLowerCase();
+        if (msg.includes('quota') || msg.includes('resource-exhausted')) {
+          showToast('ไม่สามารถซิงค์ข้อมูลจาก Firebase ได้ (โควตา Firestore เต็ม)', 'warning');
+        }
+      },
+    });
+
+    const unsubMapping = subscribeToSharedCodeMapping(
+      (remoteMapping) => {
+        if (!mounted) return;
+        setCodeMapping(remoteMapping);
+        saveCodeMappingToStorage(remoteMapping);
+      },
+      (err) => {
+        console.error('Firestore mapping subscription error:', err);
+      }
+    );
+
     return () => {
       mounted = false;
+      unsubDataset();
+      unsubMapping();
     };
-  }, []);
+  }, [showToast]);
 
   // Derived Dashboard Data
   const { summaryRows, totals, unmappedCodes, extraDeptRowsCount } = useMemo(
@@ -176,26 +278,55 @@ export default function App() {
 
   const unmappedCount = Object.keys(unmappedCodes).length;
 
-  // Load parsed sheet into state + IndexedDB
+  // Load parsed sheet into state + IndexedDB + Firestore
   const applySheet = useCallback(
-    (sheet: ParsedSheetInfo, sourceFileName: string, timestamp: string) => {
+    async (sheet: ParsedSheetInfo, sourceFileName: string, timestamp: string) => {
       const records = extractSheetRecords(sheet);
       setCurrentSheetName(sheet.name);
       setMatchedColumns(sheet.matchedNames);
       setRawRecords(records);
       setIsDemo(false);
 
-      void saveUploadedDataToDB({
+      const payload = {
         fileName: sourceFileName,
         currentSheetName: sheet.name,
         uploadedAt: timestamp,
         matchedColumns: sheet.matchedNames,
         rawRecords: records,
-      });
+      };
+      void saveUploadedDataToDB(payload);
+
+      if (isAdmin && firebaseUser) {
+        setUploadProgress(0);
+        showToast(`กำลังบันทึก ${records.length.toLocaleString()} รายการขึ้นฐานข้อมูล Firebase...`, 'info');
+        try {
+          await uploadSapDatasetToFirestore({
+            uid: firebaseUser.uid,
+            ...payload,
+            onProgress: (pct) => setUploadProgress(pct),
+          });
+          showToast(
+            `อัปโหลดและซิงค์ขึ้น Firebase สำเร็จ! (${records.length.toLocaleString()} รายการ) เครื่องอื่นดูข้อมูลได้ทันที`,
+            'success'
+          );
+        } catch (err) {
+          console.error('Firestore upload failed:', err);
+          const msg = err instanceof Error ? err.message.toLowerCase() : '';
+          if (msg.includes('quota') || msg.includes('resource-exhausted')) {
+            showToast('อัปโหลดขึ้น Firebase ไม่สำเร็จ: โควตา Firestore เต็ม กรุณาตรวจสอบแพ็กเกจหรือลองใหม่พรุ่งนี้', 'error');
+          } else {
+            showToast('บันทึกขึ้นฐานข้อมูล Firebase ไม่สำเร็จ กรุณาตรวจสอบสิทธิ์ Admin หรืออินเทอร์เน็ต', 'error');
+          }
+        } finally {
+          setUploadProgress(null);
+        }
+      } else {
+        showToast(`อัปโหลดสำเร็จ! ประมวลผลข้อมูล ${records.length.toLocaleString()} รายการ`, 'success');
+      }
 
       return records.length;
     },
-    []
+    [isAdmin, firebaseUser, showToast]
   );
 
   // Handle Excel / CSV upload
@@ -224,8 +355,7 @@ export default function App() {
         setValidSheets(sheets);
         setFileName(file.name);
         setUploadedAt(nowTs);
-        const count = applySheet(sheets[0], file.name, nowTs);
-        showToast(`อัปโหลดสำเร็จ! ประมวลผลข้อมูล ${count.toLocaleString()} รายการ`, 'success');
+        await applySheet(sheets[0], file.name, nowTs);
       } catch (err) {
         console.error(err);
         showToast('ไม่สามารถอ่านไฟล์ Excel/CSV ได้ กรุณาตรวจสอบรูปแบบไฟล์', 'error');
@@ -282,17 +412,67 @@ export default function App() {
   }, [isAdmin, handleFile]);
 
   // Actions
-  const handleAdminSuccess = useCallback(() => {
-    setIsAdmin(true);
-    setIsPinModalOpen(false);
-    showToast('เข้าสู่ระบบ Admin สำเร็จ', 'success');
+  const handleSignInGoogle = useCallback(async () => {
+    const cred = await signInWithPopup(auth, googleProvider);
+    const adminOk = await verifyUserIsAdmin(cred.user);
+    setFirebaseUser(cred.user);
+    setIsAdmin(adminOk);
+    if (adminOk) {
+      setIsAdminModalOpen(false);
+      showToast('เข้าสู่ระบบ Admin สำเร็จ', 'success');
+    } else {
+      showToast('บัญชี Google นี้ไม่มีสิทธิ์ Admin', 'warning');
+    }
   }, [showToast]);
 
-  const handleAdminLogout = useCallback(() => {
-    setIsAdmin(false);
-    setIsMappingModalOpen(false);
-    showToast('ออกจากระบบ Admin แล้ว', 'info');
+  const handleAdminLogout = useCallback(async () => {
+    try {
+      await signOut(auth);
+      setIsAdmin(false);
+      setIsMappingModalOpen(false);
+      setIsAdminModalOpen(false);
+      showToast('ออกจากระบบ Admin แล้ว', 'info');
+    } catch (err) {
+      console.error(err);
+      showToast('ไม่สามารถออกจากระบบได้ กรุณาลองใหม่', 'error');
+    }
   }, [showToast]);
+
+  const handleClearDataset = useCallback(async () => {
+    if (!isAdmin || isClearingData) return;
+    setIsClearingData(true);
+    try {
+      await clearSapDatasetInFirestore();
+      await clearUploadedDataFromDB();
+      setIsDemo(true);
+      setFileName('');
+      setCurrentSheetName('');
+      setUploadedAt('');
+      setMatchedColumns({});
+      setRawRecords([]);
+      setValidSheets([]);
+      showToast('ล้างข้อมูลที่อัปโหลดแล้ว (กลับสู่ข้อมูลตัวอย่าง)', 'info');
+    } catch (err) {
+      console.error('Failed to clear Firestore dataset:', err);
+      showToast('ไม่สามารถล้างข้อมูลบน Firebase ได้ กรุณาลองใหม่', 'error');
+    } finally {
+      setIsClearingData(false);
+    }
+  }, [isAdmin, isClearingData, showToast]);
+
+  const persistCodeMapping = useCallback(
+    (updated: Record<string, string>) => {
+      setCodeMapping(updated);
+      saveCodeMappingToStorage(updated);
+      if (isAdmin && firebaseUser) {
+        void saveSharedCodeMappingToFirestore(firebaseUser.uid, updated).catch((err) => {
+          console.error('Failed to sync code mapping to Firestore:', err);
+          showToast('ซิงค์ Code แผนกขึ้น Firebase ไม่สำเร็จ', 'warning');
+        });
+      }
+    },
+    [isAdmin, firebaseUser, showToast]
+  );
 
   const handleRefresh = useCallback(() => {
     setRefreshRotation((r) => r + 360);
@@ -489,6 +669,18 @@ export default function App() {
                     </span>
                   </>
                 )}
+
+                {isFirebaseSyncing && (
+                  <>
+                    <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
+                      ·
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-medium text-sky-600 dark:text-sky-400">
+                      <RefreshCw className="h-3 w-3 animate-spin" />
+                      <span>กำลังซิงค์ฐานข้อมูล...</span>
+                    </span>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -528,7 +720,7 @@ export default function App() {
             {!isAdmin ? (
               <TactileButton
                 variant="surface"
-                onClick={() => setIsPinModalOpen(true)}
+                onClick={() => setIsAdminModalOpen(true)}
                 title="เข้าสู่ระบบ Admin"
                 aria-label="เข้าสู่ระบบ Admin"
                 className="min-h-[44px] min-w-[44px] px-3 rounded-2xl bg-white/85 dark:bg-slate-800/85 hover:bg-indigo-50 dark:hover:bg-indigo-500/20 text-slate-600 hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-300 border border-slate-200/80 dark:border-slate-700 font-heading text-xs font-semibold gap-1.5"
@@ -545,7 +737,7 @@ export default function App() {
                 <TactileButton
                   variant="rose"
                   sheen={false}
-                  onClick={handleAdminLogout}
+                  onClick={() => void handleAdminLogout()}
                   title="ออกจากระบบ Admin"
                   aria-label="ออกจากระบบ Admin"
                   className="min-h-[36px] min-w-[36px] rounded-xl bg-rose-500/10 hover:bg-rose-600 text-rose-600 dark:text-rose-400 hover:text-white"
@@ -581,11 +773,18 @@ export default function App() {
                   <div className="flex flex-wrap items-center gap-2">
                     <TactileButton
                       variant="primary"
+                      disabled={isUploading}
                       onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-2xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-700 hover:to-indigo-700 text-white font-heading text-xs sm:text-sm font-semibold shadow-md shadow-sky-600/20 whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-2xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-700 hover:to-indigo-700 text-white font-heading text-xs sm:text-sm font-semibold shadow-md shadow-sky-600/20 whitespace-nowrap disabled:opacity-60"
                     >
                       <Upload className="h-4 w-4 shrink-0" />
-                      <span>อัปโหลดไฟล์</span>
+                      <span>
+                        {uploadProgress !== null
+                          ? `กำลังอัปโหลด ${uploadProgress}%`
+                          : isUploading
+                            ? 'กำลังอ่านไฟล์...'
+                            : 'อัปโหลดไฟล์'}
+                      </span>
                     </TactileButton>
 
                     <TactileButton
@@ -618,9 +817,22 @@ export default function App() {
                       <span>Refresh</span>
                     </TactileButton>
 
+                    {!isDemo && (
+                      <TactileButton
+                        variant="surface"
+                        disabled={isClearingData || isUploading}
+                        onClick={() => void handleClearDataset()}
+                        title="ล้างข้อมูลที่อัปโหลดออกจากฐานข้อมูล Firebase"
+                        className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-2xl bg-amber-50/95 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 font-heading text-xs sm:text-sm font-semibold whitespace-nowrap disabled:opacity-60"
+                      >
+                        <Trash2 className="h-4 w-4 shrink-0" />
+                        <span>{isClearingData ? 'กำลังล้าง...' : 'ล้างข้อมูลที่อัปโหลด'}</span>
+                      </TactileButton>
+                    )}
+
                     <TactileButton
                       variant="rose"
-                      onClick={handleAdminLogout}
+                      onClick={() => void handleAdminLogout()}
                       className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-heading text-xs sm:text-sm font-semibold shadow-md shadow-rose-600/20 whitespace-nowrap"
                     >
                       <LogOut className="h-4 w-4 shrink-0" />
@@ -683,11 +895,15 @@ export default function App() {
                           <span className="text-slate-500 dark:text-slate-400">ชีต:</span>
                           <select
                             value={currentSheetName}
-                            onChange={(e) => {
+                            onChange={async (e) => {
                               const target = validSheets.find((s) => s.name === e.target.value);
                               if (target) {
-                                applySheet(target, fileName, uploadedAt);
-                                showToast(`เปลี่ยนเป็นชีต "${target.name}" แล้ว`, 'info');
+                                setIsUploading(true);
+                                try {
+                                  await applySheet(target, fileName, uploadedAt);
+                                } finally {
+                                  setIsUploading(false);
+                                }
                               }
                             }}
                             className="min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-base sm:text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500"
@@ -729,33 +945,33 @@ export default function App() {
         </AnimatePresence>
 
         {/* ==================== 5 EXECUTIVE KPI CARDS ==================== */}
-        <section ref={overviewRef} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 sm:gap-4 scroll-mt-4">
+        <section ref={overviewRef} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3 scroll-mt-4">
           {/* Card 1: Manual & Maint.Plan Split */}
-          <div className="glass-card rounded-3xl p-4 sm:p-5 shadow-glass dark:shadow-glass-dark hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between">
-            <div className="flex items-center justify-between mb-2">
+          <div className="glass-card rounded-2xl p-3 sm:p-3.5 shadow-glass dark:shadow-glass-dark hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-1.5">
               <span className="font-heading text-xs font-semibold text-slate-500 dark:text-slate-400">
                 ประเภทการเปิด MO
               </span>
-              <div className="h-8 w-8 rounded-xl bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                <Layers className="h-4 w-4" />
+              <div className="h-7 w-7 rounded-xl bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                <Layers className="h-3.5 w-3.5" />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2 my-1">
-              <div className="rounded-2xl bg-sky-50/90 dark:bg-sky-500/10 p-2.5">
-                <div className="text-[11px] font-medium text-sky-700 dark:text-sky-300">MO (Manual)</div>
-                <div className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white mt-0.5 tabular-nums">
+            <div className="grid grid-cols-2 gap-1.5 my-0.5">
+              <div className="rounded-xl bg-sky-50/90 dark:bg-sky-500/10 px-2.5 py-1.5">
+                <div className="text-[10.5px] font-medium text-sky-700 dark:text-sky-300">MO (Manual)</div>
+                <div className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-tight mt-0.5 tabular-nums">
                   {totals.manual.toLocaleString()}
                 </div>
               </div>
-              <div className="rounded-2xl bg-violet-50/90 dark:bg-violet-500/10 p-2.5">
-                <div className="text-[11px] font-medium text-violet-700 dark:text-violet-300">MO (Maint.Plan)</div>
-                <div className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white mt-0.5 tabular-nums">
+              <div className="rounded-xl bg-violet-50/90 dark:bg-violet-500/10 px-2.5 py-1.5">
+                <div className="text-[10.5px] font-medium text-violet-700 dark:text-violet-300">MO (Maint.Plan)</div>
+                <div className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-tight mt-0.5 tabular-nums">
                   {totals.maintPlan.toLocaleString()}
                 </div>
               </div>
             </div>
-            <div className="mt-2.5">
-              <div className="h-2 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden flex">
+            <div className="mt-2">
+              <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden flex">
                 <div
                   className="h-full bg-gradient-to-r from-sky-500 to-blue-600 transition-all duration-700"
                   style={{ width: `${manualPct.toFixed(1)}%` }}
@@ -765,7 +981,7 @@ export default function App() {
                   style={{ width: `${planPct.toFixed(1)}%` }}
                 />
               </div>
-              <div className="flex justify-between text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-medium tabular-nums">
+              <div className="flex justify-between text-[10.5px] text-slate-500 dark:text-slate-400 mt-1 font-medium tabular-nums">
                 <span>Manual {manualPct.toFixed(1)}%</span>
                 <span>Plan {planPct.toFixed(1)}%</span>
               </div>
@@ -773,47 +989,47 @@ export default function App() {
           </div>
 
           {/* Card 2: Total MO 2569 */}
-          <div className="glass-card rounded-3xl p-4 sm:p-5 shadow-glass dark:shadow-glass-dark hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between">
+          <div className="glass-card rounded-2xl p-3 sm:p-3.5 shadow-glass dark:shadow-glass-dark hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="font-heading text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400">
+              <span className="font-heading text-xs font-semibold text-slate-500 dark:text-slate-400">
                 จำนวน MO 2569
               </span>
-              <div className="h-9 w-9 rounded-2xl bg-sky-100 dark:bg-sky-500/20 text-sky-600 dark:text-sky-400 flex items-center justify-center">
-                <ClipboardList className="h-5 w-5" />
+              <div className="h-7 w-7 rounded-xl bg-sky-100 dark:bg-sky-500/20 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+                <ClipboardList className="h-4 w-4" />
               </div>
             </div>
-            <div className="my-3">
-              <div className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight tabular-nums">
+            <div className="my-1.5">
+              <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-none tabular-nums">
                 {totals.total.toLocaleString()}
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                 ใบสั่งซ่อมทั้งหมดในขอบเขตรายงาน
               </p>
             </div>
-            <div className="h-1.5 w-full rounded-full bg-sky-100 dark:bg-sky-900/40 overflow-hidden">
+            <div className="h-1 w-full rounded-full bg-sky-100 dark:bg-sky-900/40 overflow-hidden">
               <div className="h-full w-full bg-gradient-to-r from-sky-500 to-blue-600 rounded-full" />
             </div>
           </div>
 
           {/* Card 3: Closed MO */}
-          <div className="glass-card rounded-3xl p-4 sm:p-5 shadow-glass dark:shadow-glass-dark hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between">
+          <div className="glass-card rounded-2xl p-3 sm:p-3.5 shadow-glass dark:shadow-glass-dark hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="font-heading text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400">
+              <span className="font-heading text-xs font-semibold text-slate-500 dark:text-slate-400">
                 ปิดงาน
               </span>
-              <div className="h-9 w-9 rounded-2xl bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                <CheckCircle2 className="h-5 w-5" />
+              <div className="h-7 w-7 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                <CheckCircle2 className="h-4 w-4" />
               </div>
             </div>
-            <div className="my-3">
-              <div className="text-3xl sm:text-4xl font-extrabold text-emerald-600 dark:text-emerald-400 tracking-tight tabular-nums">
+            <div className="my-1.5">
+              <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tracking-tight leading-none tabular-nums">
                 {totals.closed.toLocaleString()}
               </div>
-              <p className="text-xs text-emerald-700/80 dark:text-emerald-300/80 mt-1 font-medium">
+              <p className="text-[11px] text-emerald-700/80 dark:text-emerald-300/80 mt-1 font-medium">
                 สถานะ TECO / CLSD / CAN
               </p>
             </div>
-            <div className="h-1.5 w-full rounded-full bg-emerald-100 dark:bg-emerald-900/40 overflow-hidden">
+            <div className="h-1 w-full rounded-full bg-emerald-100 dark:bg-emerald-900/40 overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-700"
                 style={{ width: `${totals.rate.toFixed(2)}%` }}
@@ -822,24 +1038,24 @@ export default function App() {
           </div>
 
           {/* Card 4: Open MO */}
-          <div className="glass-card rounded-3xl p-4 sm:p-5 shadow-glass dark:shadow-glass-dark hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between">
+          <div className="glass-card rounded-2xl p-3 sm:p-3.5 shadow-glass dark:shadow-glass-dark hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="font-heading text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400">
+              <span className="font-heading text-xs font-semibold text-slate-500 dark:text-slate-400">
                 ยังไม่ปิด MO
               </span>
-              <div className="h-9 w-9 rounded-2xl bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center">
-                <AlertTriangle className="h-5 w-5" />
+              <div className="h-7 w-7 rounded-xl bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                <AlertTriangle className="h-4 w-4" />
               </div>
             </div>
-            <div className="my-3">
-              <div className="text-3xl sm:text-4xl font-extrabold text-rose-600 dark:text-rose-400 tracking-tight tabular-nums">
+            <div className="my-1.5">
+              <div className="text-2xl sm:text-3xl font-extrabold text-rose-600 dark:text-rose-400 tracking-tight leading-none tabular-nums">
                 {totals.open.toLocaleString()}
               </div>
-              <p className="text-xs text-rose-600/80 dark:text-rose-300/80 mt-1 font-medium tabular-nums">
+              <p className="text-[11px] text-rose-600/80 dark:text-rose-300/80 mt-1 font-medium tabular-nums">
                 คิดเป็น {openPct.toFixed(2)}% ของทั้งหมด
               </p>
             </div>
-            <div className="h-1.5 w-full rounded-full bg-rose-100 dark:bg-rose-900/40 overflow-hidden">
+            <div className="h-1 w-full rounded-full bg-rose-100 dark:bg-rose-900/40 overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-rose-500 to-amber-400 rounded-full transition-all duration-700"
                 style={{ width: `${openPct.toFixed(2)}%` }}
@@ -848,19 +1064,19 @@ export default function App() {
           </div>
 
           {/* Card 5: % ปิด MO 69 with Circular Ring */}
-          <div className="sm:col-span-2 lg:col-span-1 rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700 text-white shadow-xl shadow-emerald-600/25 hover:-translate-y-0.5 transition duration-200 flex items-center justify-between gap-3 relative overflow-hidden">
-            <div className="absolute -right-6 -bottom-6 h-28 w-28 rounded-full bg-white/10 blur-xl pointer-events-none" />
+          <div className="sm:col-span-2 lg:col-span-1 rounded-2xl p-3 sm:p-3.5 bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700 text-white shadow-xl shadow-emerald-600/25 hover:-translate-y-0.5 transition duration-200 flex items-center justify-between gap-2.5 relative overflow-hidden">
+            <div className="absolute -right-6 -bottom-6 h-24 w-24 rounded-full bg-white/10 blur-xl pointer-events-none" />
             <div className="z-10">
               <span className="font-heading text-xs font-semibold text-emerald-100">% ปิด MO 69</span>
-              <div className="text-3xl sm:text-4xl font-extrabold tracking-tight mt-1 tabular-nums">
+              <div className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-none mt-1 tabular-nums">
                 {totals.rate.toFixed(2)}%
               </div>
-              <div className="mt-2 text-xs font-medium text-emerald-100">
+              <div className="mt-1.5 text-[11px] font-medium text-emerald-100">
                 เป้าหมาย 90%
               </div>
             </div>
-            <div className="relative h-20 w-20 shrink-0 z-10">
-              <svg className="h-20 w-20" viewBox="0 0 80 80">
+            <div className="relative h-14 w-14 sm:h-16 sm:w-16 shrink-0 z-10">
+              <svg className="h-14 w-14 sm:h-16 sm:w-16" viewBox="0 0 80 80">
                 <circle cx="40" cy="40" r="32" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="7" />
                 <circle
                   className="progress-ring-circle"
@@ -876,7 +1092,7 @@ export default function App() {
                 />
               </svg>
               <div className="absolute inset-0 flex items-center justify-center">
-                <TrendingUp className="h-6 w-6 text-white" />
+                <TrendingUp className="h-5 w-5 text-white" />
               </div>
             </div>
           </div>
@@ -904,7 +1120,7 @@ export default function App() {
               <TactileButton
                 variant="rose"
                 sheen={false}
-                onClick={() => (isAdmin ? setIsMappingModalOpen(true) : setIsPinModalOpen(true))}
+                onClick={() => (isAdmin ? setIsMappingModalOpen(true) : setIsAdminModalOpen(true))}
                 className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1 rounded-xl text-xs font-medium bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 hover:bg-rose-200 dark:hover:bg-rose-500/30"
               >
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
@@ -1207,10 +1423,14 @@ export default function App() {
       />
 
       {/* Modals / Mobile Bottom Sheets */}
-      <PinModal
-        isOpen={isPinModalOpen}
-        onClose={() => setIsPinModalOpen(false)}
-        onSuccess={handleAdminSuccess}
+      <AdminAuthModal
+        isOpen={isAdminModalOpen}
+        user={firebaseUser}
+        isAdmin={isAdmin}
+        isCheckingRole={isCheckingAdminRole}
+        onClose={() => setIsAdminModalOpen(false)}
+        onSignInGoogle={handleSignInGoogle}
+        onSignOut={handleAdminLogout}
       />
 
       <DrillDownModal
@@ -1219,7 +1439,7 @@ export default function App() {
         isAdmin={isAdmin}
         onClose={() => setDrillDeptName(null)}
         onExportDept={handleExportDept}
-        onRequestAdmin={() => setIsPinModalOpen(true)}
+        onRequestAdmin={() => setIsAdminModalOpen(true)}
       />
 
       <MappingModal
@@ -1229,21 +1449,18 @@ export default function App() {
         onClose={() => setIsMappingModalOpen(false)}
         onSaveEntry={(code, dept) => {
           const updated = { ...codeMapping, [code]: dept };
-          setCodeMapping(updated);
-          saveCodeMappingToStorage(updated);
+          persistCodeMapping(updated);
           showToast(`บันทึกการจับคู่ ${code} → ${dept} เรียบร้อย`, 'success');
         }}
         onDeleteEntry={(code) => {
           const updated = { ...codeMapping };
           delete updated[code];
-          setCodeMapping(updated);
-          saveCodeMappingToStorage(updated);
+          persistCodeMapping(updated);
           showToast(`ลบการจับคู่ ${code} แล้ว`, 'info');
         }}
         onResetDefaults={() => {
           const reset = { ...DEFAULT_CODE_MAPPING };
-          setCodeMapping(reset);
-          saveCodeMappingToStorage(reset);
+          persistCodeMapping(reset);
           showToast('คืนค่าเริ่มต้น 92 Code เรียบร้อยแล้ว', 'info');
         }}
       />

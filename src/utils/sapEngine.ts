@@ -360,23 +360,41 @@ export function exportDepartmentToExcel(deptName: string, records: MORecord[]): 
 }
 
 export function getRateBadgeClass(rate: number): string {
-  if (rate >= 95) return 'bg-blue-700 text-white shadow-sm shadow-blue-700/25';
-  if (rate >= 90) return 'bg-sky-500 text-white shadow-sm shadow-sky-500/25';
-  if (rate >= 85) return 'bg-green-600 text-white shadow-sm shadow-green-600/25';
-  if (rate >= 80) return 'bg-green-400 text-slate-950 shadow-sm shadow-green-400/25';
-  if (rate >= 70) return 'bg-amber-400 text-slate-950 shadow-sm shadow-amber-400/25';
-  if (rate >= 50) return 'bg-orange-500 text-white shadow-sm shadow-orange-500/25';
-  if (rate >= 20) return 'bg-red-500 text-white shadow-sm shadow-red-500/25';
-  return 'bg-red-800 text-white shadow-sm shadow-red-800/25';
+  if (rate >= 95) {
+    return 'rate-badge-glass bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-600/30 ring-1 ring-white/30';
+  }
+  if (rate >= 90) {
+    return 'rate-badge-glass bg-gradient-to-r from-cyan-500 to-sky-600 text-white shadow-md shadow-cyan-500/30 ring-1 ring-white/30';
+  }
+  if (rate >= 85) {
+    return 'rate-badge-glass bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/30 ring-1 ring-white/30';
+  }
+  if (rate >= 80) {
+    return 'rate-badge-glass bg-gradient-to-r from-lime-400 to-emerald-400 text-slate-950 shadow-md shadow-emerald-400/25 ring-1 ring-white/45';
+  }
+  if (rate >= 70) {
+    return 'rate-badge-glass bg-gradient-to-r from-yellow-400 to-amber-500 text-slate-950 shadow-md shadow-amber-400/25 ring-1 ring-white/45';
+  }
+  if (rate >= 50) {
+    return 'rate-badge-glass bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-md shadow-orange-500/30 ring-1 ring-white/30';
+  }
+  if (rate >= 20) {
+    return 'rate-badge-glass bg-gradient-to-r from-rose-500 to-red-600 text-white shadow-md shadow-rose-500/30 ring-1 ring-white/30';
+  }
+  return 'rate-badge-glass bg-gradient-to-r from-red-700 to-rose-900 text-white shadow-md shadow-red-800/35 ring-1 ring-white/25';
+}
+
+export function getBarGradientStops(rate: number): [string, string] {
+  if (rate >= 95) return ['#2563eb', '#7c3aed'];
+  if (rate >= 90) return ['#06b6d4', '#0284c7'];
+  if (rate >= 85) return ['#10b981', '#0d9488'];
+  if (rate >= 80) return ['#a3e635', '#34d399'];
+  if (rate >= 70) return ['#facc15', '#f59e0b'];
+  if (rate >= 50) return ['#f59e0b', '#ea580c'];
+  if (rate >= 20) return ['#f43f5e', '#dc2626'];
+  return ['#b91c1c', '#881337'];
 }
 
 export function getBarColor(rate: number): string {
-  if (rate >= 95) return '#1d4ed8';
-  if (rate >= 90) return '#0ea5e9';
-  if (rate >= 85) return '#16a34a';
-  if (rate >= 80) return '#4ade80';
-  if (rate >= 70) return '#fbbf24';
-  if (rate >= 50) return '#f97316';
-  if (rate >= 20) return '#ef4444';
-  return '#991b1b';
+  return getBarGradientStops(rate)[0];
 }

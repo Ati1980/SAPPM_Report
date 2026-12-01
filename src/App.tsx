@@ -957,14 +957,18 @@ export default function App() {
               </div>
             </div>
             <div className="grid grid-cols-2 gap-1.5 my-0.5">
-              <div className="rounded-xl bg-sky-50/90 dark:bg-sky-500/10 px-2.5 py-1.5">
-                <div className="text-[10.5px] font-medium text-sky-700 dark:text-sky-300">MO (Manual)</div>
+              <div className="glassy-tile rounded-xl bg-sky-50/75 dark:bg-sky-500/15 border border-sky-200/75 dark:border-sky-400/25 px-2.5 py-1.5">
+                <div className="text-[10px] sm:text-[10.5px] font-semibold text-sky-700 dark:text-sky-300 tracking-tight truncate">
+                  Manual
+                </div>
                 <div className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-tight mt-0.5 tabular-nums">
                   {totals.manual.toLocaleString()}
                 </div>
               </div>
-              <div className="rounded-xl bg-violet-50/90 dark:bg-violet-500/10 px-2.5 py-1.5">
-                <div className="text-[10.5px] font-medium text-violet-700 dark:text-violet-300">MO (Maint.Plan)</div>
+              <div className="glassy-tile glassy-tile-delayed rounded-xl bg-violet-50/75 dark:bg-violet-500/15 border border-violet-200/75 dark:border-violet-400/25 px-2.5 py-1.5">
+                <div className="text-[10px] sm:text-[10.5px] font-semibold text-violet-700 dark:text-violet-300 tracking-tight truncate">
+                  Maintenance Plan
+                </div>
                 <div className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-tight mt-0.5 tabular-nums">
                   {totals.maintPlan.toLocaleString()}
                 </div>
@@ -1151,27 +1155,39 @@ export default function App() {
         </section>
 
         {/* ==================== MAIN 2-COLUMN WORKSPACE ==================== */}
-        <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          {/* LEFT: Department Summary (7 cols) */}
+        <section className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-stretch">
+          {/* LEFT: Department Summary (Equal 50% width & height) */}
           <div
             ref={deptSectionRef}
-            className="xl:col-span-7 glass-card rounded-3xl shadow-glass dark:shadow-glass-dark overflow-hidden scroll-mt-4"
+            className="h-full flex flex-col glassy-workspace-card rounded-3xl overflow-hidden scroll-mt-4"
           >
-            <div className="px-4 sm:px-5 py-4 border-b border-slate-200/70 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-2.5">
-              <div>
-                <h2 className="font-heading text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <Table2 className="h-5 w-5 text-sky-600 dark:text-sky-400 shrink-0" />
-                  <span>ตารางสรุปการเปิด-ปิด MO แยกตามแผนก</span>
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  <span className="hidden md:inline">คลิกหัวคอลัมน์เพื่อเรียงลำดับ · </span>
-                  แตะที่แผนกเพื่อดูรายละเอียด (Drill-Down)
-                </p>
-              </div>
+            {/* Animated Top Glassy Accent Strip */}
+            <div className="h-1 w-full shrink-0 glassy-accent-strip bg-gradient-to-r from-sky-400 via-cyan-400 to-indigo-500" />
 
-              <div className="flex items-center gap-2 flex-wrap">
+            {/* Ambient Floating Glow Orbs */}
+            <div className="pointer-events-none absolute -top-12 -right-10 h-44 w-44 rounded-full bg-sky-400/20 dark:bg-sky-500/15 blur-3xl glassy-orb-float" />
+            <div className="pointer-events-none absolute -bottom-14 -left-10 h-44 w-44 rounded-full bg-indigo-400/20 dark:bg-indigo-500/15 blur-3xl glassy-orb-float-alt" />
+
+            {/* Header */}
+            <div className="relative z-10 px-4 sm:px-5 pt-4 pb-3.5 border-b border-white/70 dark:border-slate-700/60 bg-white/40 dark:bg-slate-900/30 flex flex-col gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="h-10 w-10 rounded-2xl glassy-tile bg-gradient-to-br from-sky-500 via-cyan-500 to-indigo-600 text-white shadow-lg shadow-sky-500/25 flex items-center justify-center shrink-0">
+                    <Table2 className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="font-heading text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
+                      ตารางสรุปการเปิด-ปิด MO แยกตามแผนก
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      <span className="hidden md:inline">คลิกหัวคอลัมน์เพื่อเรียงลำดับ · </span>
+                      แตะที่แผนกเพื่อดูรายละเอียด (Drill-Down)
+                    </p>
+                  </div>
+                </div>
+
                 {/* Mobile Cards / Full Table Switcher (< md) */}
-                <div className="md:hidden inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700">
+                <div className="md:hidden inline-flex items-center p-1 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-white/90 dark:border-slate-700 backdrop-blur-md">
                   <TactileButton
                     variant="ghost"
                     sheen={false}
@@ -1209,24 +1225,24 @@ export default function App() {
                     ตารางเต็ม
                   </TactileButton>
                 </div>
+              </div>
 
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px] font-medium text-slate-600 dark:text-slate-300">
-                  <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-red-800" />0–19%</span>
-                  <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-red-500" />20–49%</span>
-                  <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-orange-500" />50–69%</span>
-                  <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-amber-400" />70–79%</span>
-                  <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-green-400" />80–84%</span>
-                  <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-green-600" />85–89%</span>
-                  <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-sky-500" />90–94%</span>
-                  <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-blue-700" />≥95%</span>
-                </div>
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-2.5 py-1.5 rounded-xl bg-white/60 dark:bg-slate-800/55 border border-white/80 dark:border-slate-700/60 backdrop-blur-sm text-[10.5px] font-medium text-slate-600 dark:text-slate-300">
+                <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-red-700 to-rose-900 shadow-xs" />0–19%</span>
+                <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-rose-500 to-red-600 shadow-xs" />20–49%</span>
+                <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 shadow-xs" />50–69%</span>
+                <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-yellow-400 to-amber-500 shadow-xs" />70–79%</span>
+                <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-lime-400 to-emerald-400 shadow-xs" />80–84%</span>
+                <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 shadow-xs" />85–89%</span>
+                <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-cyan-500 to-sky-600 shadow-xs" />90–94%</span>
+                <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-blue-600 to-violet-600 shadow-xs" />≥95%</span>
               </div>
             </div>
 
             {/* Mobile Card View (< md & mobileDeptView === 'cards') */}
-            <div className={mobileDeptView === 'cards' ? 'md:hidden' : 'hidden'}>
+            <div className={mobileDeptView === 'cards' ? 'md:hidden relative z-10' : 'hidden'}>
               <MobileDeptCards rows={summaryRows} onSelectDept={(dept) => setDrillDeptName(dept)} />
-              <div className="px-4 py-3 bg-slate-100/90 dark:bg-slate-800/90 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs font-heading font-bold">
+              <div className="px-4 py-3 bg-white/75 dark:bg-slate-800/80 border-t border-white/70 dark:border-slate-700 flex items-center justify-between text-xs font-heading font-bold backdrop-blur-md">
                 <span>รวมทั้งหมด ({summaryRows.length} แผนก) · {totals.total.toLocaleString()} MO</span>
                 <span className={`px-2.5 py-1 rounded-xl text-xs font-bold tabular-nums ${getRateBadgeClass(totals.rate)}`}>
                   {totals.rate.toFixed(2)}%
@@ -1234,12 +1250,12 @@ export default function App() {
               </div>
             </div>
 
-            {/* Full 10-Column Sortable Table (always on md:+, or on mobile when 'table' selected) */}
-            <div className={`${mobileDeptView === 'cards' ? 'hidden md:block' : 'block'} overflow-x-auto md:overflow-x-visible`}>
-              <table className="w-full text-left border-collapse whitespace-nowrap md:whitespace-normal">
+            {/* Full 10-Column Sortable Table (fills remaining height cleanly) */}
+            <div className={`${mobileDeptView === 'cards' ? 'hidden md:flex' : 'flex'} relative z-10 flex-1 flex-col overflow-x-auto 2xl:overflow-x-visible`}>
+              <table className="w-full h-full text-left border-collapse whitespace-nowrap md:whitespace-normal">
                 <thead>
-                  <tr className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 font-heading text-[11px] leading-tight border-b border-slate-200 dark:border-slate-700 select-none">
-                    <th className="py-2.5 pl-3 pr-1 text-center w-8">#</th>
+                  <tr className="bg-gradient-to-r from-sky-50/85 via-white/75 to-indigo-50/85 dark:from-slate-800/85 dark:via-slate-800/75 dark:to-indigo-950/55 text-slate-600 dark:text-slate-300 font-heading text-[10.5px] xl:text-[11px] leading-tight border-b border-white/80 dark:border-slate-700/70 backdrop-blur-md select-none">
+                    <th className="py-2.5 pl-2.5 pr-1 text-center w-7">#</th>
                     {sortableHeaders.map((h) => {
                       const active = sortBy === h.key;
                       const isLast = h.key === 'rate';
@@ -1247,7 +1263,7 @@ export default function App() {
                         <th
                           key={h.key}
                           onClick={() => handleSort(h.key)}
-                          className={`py-2.5 ${isLast ? 'pl-1.5 pr-3' : 'px-1.5 xl:px-2'} cursor-pointer hover:text-sky-600 dark:hover:text-sky-400 transition align-bottom ${
+                          className={`py-2.5 ${isLast ? 'pl-1 pr-2.5' : 'px-1 xl:px-1.5'} cursor-pointer hover:text-sky-600 dark:hover:text-sky-400 transition align-bottom ${
                             h.align === 'right' ? 'text-right' : 'text-left'
                           } ${h.bg || ''}`}
                         >
@@ -1266,7 +1282,7 @@ export default function App() {
                     })}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200/60 dark:divide-slate-700/50 text-xs">
+                <tbody className="divide-y divide-slate-200/50 dark:divide-slate-700/45 text-[11.5px] xl:text-xs">
                   {summaryRows.length === 0 ? (
                     <tr>
                       <td colSpan={10} className="py-10 text-center text-slate-400">
@@ -1277,35 +1293,35 @@ export default function App() {
                     summaryRows.map((r, idx) => {
                       const noEqClass =
                         r.noEq > 0
-                          ? 'font-bold text-orange-600 dark:text-orange-400 bg-amber-100/70 dark:bg-amber-500/15'
-                          : 'text-slate-400 dark:text-slate-500 bg-amber-50/40 dark:bg-amber-500/5';
+                          ? 'font-bold text-orange-600 dark:text-orange-400 bg-amber-100/65 dark:bg-amber-500/15'
+                          : 'text-slate-400 dark:text-slate-500 bg-amber-50/35 dark:bg-amber-500/5';
                       const noBomClass =
                         r.noBom > 0
-                          ? 'font-bold text-rose-600 dark:text-rose-400 bg-amber-100/70 dark:bg-amber-500/15'
-                          : 'text-slate-400 dark:text-slate-500 bg-amber-50/40 dark:bg-amber-500/5';
+                          ? 'font-bold text-rose-600 dark:text-rose-400 bg-amber-100/65 dark:bg-amber-500/15'
+                          : 'text-slate-400 dark:text-slate-500 bg-amber-50/35 dark:bg-amber-500/5';
 
                       return (
                         <tr
                           key={r.department}
                           onClick={() => setDrillDeptName(r.department)}
-                          className="hover:bg-sky-50/75 dark:hover:bg-sky-500/10 active:bg-sky-100/70 dark:active:bg-sky-500/20 transition cursor-pointer group"
+                          className="hover:bg-gradient-to-r hover:from-sky-50/90 hover:via-cyan-50/60 hover:to-indigo-50/80 dark:hover:from-sky-500/15 dark:hover:to-indigo-500/10 active:bg-sky-100/70 dark:active:bg-sky-500/20 transition-all duration-150 cursor-pointer group"
                         >
-                          <td className="py-2.5 pl-3 pr-1 text-center text-slate-400 dark:text-slate-500 font-medium tabular-nums whitespace-nowrap">
+                          <td className="py-2 pl-2.5 pr-1 text-center text-slate-400 dark:text-slate-500 font-medium tabular-nums whitespace-nowrap">
                             {idx + 1}
                           </td>
-                          <td className="py-2.5 px-1.5 xl:px-2 font-heading font-medium text-slate-800 dark:text-slate-100 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition">
+                          <td className="py-2 px-1 xl:px-1.5 font-heading font-medium text-slate-800 dark:text-slate-100 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition">
                             <div className="flex items-center gap-0.5 min-w-0">
-                              <span className="truncate max-w-[132px] xl:max-w-none" title={r.department}>
+                              <span className="truncate max-w-[116px] xl:max-w-[140px] 2xl:max-w-none" title={r.department}>
                                 {r.department}
                               </span>
-                              <ChevronRight className="h-3 w-3 shrink-0 opacity-0 group-hover:opacity-100 transition text-sky-500 hidden xl:inline" />
+                              <ChevronRight className="h-3 w-3 shrink-0 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition text-sky-500 hidden 2xl:inline" />
                             </div>
                           </td>
-                          <td className="py-2.5 px-1.5 xl:px-2 text-right tabular-nums whitespace-nowrap text-slate-700 dark:text-slate-300">
+                          <td className="py-2 px-1 xl:px-1.5 text-right tabular-nums whitespace-nowrap text-slate-700 dark:text-slate-300">
                             {r.manual.toLocaleString()}
                           </td>
                           <td
-                            className={`py-2.5 px-1.5 xl:px-2 text-right tabular-nums whitespace-nowrap ${
+                            className={`py-2 px-1 xl:px-1.5 text-right tabular-nums whitespace-nowrap ${
                               r.maintPlan > 0
                                 ? 'font-semibold text-violet-700 dark:text-violet-300'
                                 : 'text-slate-400 dark:text-slate-500'
@@ -1313,24 +1329,24 @@ export default function App() {
                           >
                             {r.maintPlan.toLocaleString()}
                           </td>
-                          <td className="py-2.5 px-1.5 xl:px-2 text-right tabular-nums whitespace-nowrap font-bold text-slate-900 dark:text-white">
+                          <td className="py-2 px-1 xl:px-1.5 text-right tabular-nums whitespace-nowrap font-bold text-slate-900 dark:text-white">
                             {r.total.toLocaleString()}
                           </td>
-                          <td className="py-2.5 px-1.5 xl:px-2 text-right tabular-nums whitespace-nowrap font-semibold bg-emerald-50/50 dark:bg-emerald-500/5 text-emerald-700 dark:text-emerald-300">
+                          <td className="py-2 px-1 xl:px-1.5 text-right tabular-nums whitespace-nowrap font-semibold bg-emerald-50/45 dark:bg-emerald-500/5 text-emerald-700 dark:text-emerald-300">
                             {r.closed.toLocaleString()}
                           </td>
-                          <td className="py-2.5 px-1.5 xl:px-2 text-right tabular-nums whitespace-nowrap font-semibold bg-rose-50/50 dark:bg-rose-500/5 text-rose-700 dark:text-rose-300">
+                          <td className="py-2 px-1 xl:px-1.5 text-right tabular-nums whitespace-nowrap font-semibold bg-rose-50/45 dark:bg-rose-500/5 text-rose-700 dark:text-rose-300">
                             {r.open.toLocaleString()}
                           </td>
-                          <td className={`py-2.5 px-1.5 xl:px-2 text-right tabular-nums whitespace-nowrap ${noEqClass}`}>
+                          <td className={`py-2 px-1 xl:px-1.5 text-right tabular-nums whitespace-nowrap ${noEqClass}`}>
                             {r.noEq.toLocaleString()}
                           </td>
-                          <td className={`py-2.5 px-1.5 xl:px-2 text-right tabular-nums whitespace-nowrap ${noBomClass}`}>
+                          <td className={`py-2 px-1 xl:px-1.5 text-right tabular-nums whitespace-nowrap ${noBomClass}`}>
                             {r.noBom.toLocaleString()}
                           </td>
-                          <td className="py-2.5 pl-1.5 pr-3 text-right whitespace-nowrap">
+                          <td className="py-2 pl-1 pr-2.5 text-right whitespace-nowrap">
                             <span
-                              className={`inline-block min-w-[60px] text-center px-2 py-1 rounded-xl text-[11px] font-bold tabular-nums ${getRateBadgeClass(r.rate)}`}
+                              className={`inline-block min-w-[54px] xl:min-w-[58px] text-center px-1.5 xl:px-2 py-0.5 rounded-xl text-[10.5px] xl:text-[11px] font-bold tabular-nums shadow-sm ${getRateBadgeClass(r.rate)}`}
                             >
                               {r.rate.toFixed(2)}%
                             </span>
@@ -1340,30 +1356,30 @@ export default function App() {
                     })
                   )}
                 </tbody>
-                <tfoot className="bg-slate-100/95 dark:bg-slate-800/95 font-heading font-bold text-xs border-t-2 border-slate-300 dark:border-slate-600">
+                <tfoot className="bg-gradient-to-r from-sky-100/80 via-white/85 to-indigo-100/80 dark:from-slate-800/95 dark:via-slate-800/90 dark:to-indigo-950/75 font-heading font-bold text-[11.5px] xl:text-xs border-t-2 border-white/90 dark:border-slate-600 backdrop-blur-md">
                   <tr className="text-slate-900 dark:text-white">
-                    <td className="py-3 pl-3 pr-1 text-center">-</td>
-                    <td className="py-3 px-1.5 xl:px-2">รวมทั้งหมด ({summaryRows.length} แผนก)</td>
-                    <td className="py-3 px-1.5 xl:px-2 text-right tabular-nums whitespace-nowrap">{totals.manual.toLocaleString()}</td>
-                    <td className="py-3 px-1.5 xl:px-2 text-right tabular-nums whitespace-nowrap text-violet-700 dark:text-violet-300">
+                    <td className="py-3 pl-2.5 pr-1 text-center">-</td>
+                    <td className="py-3 px-1 xl:px-1.5">รวมทั้งหมด ({summaryRows.length} แผนก)</td>
+                    <td className="py-3 px-1 xl:px-1.5 text-right tabular-nums whitespace-nowrap">{totals.manual.toLocaleString()}</td>
+                    <td className="py-3 px-1 xl:px-1.5 text-right tabular-nums whitespace-nowrap text-violet-700 dark:text-violet-300">
                       {totals.maintPlan.toLocaleString()}
                     </td>
-                    <td className="py-3 px-1.5 xl:px-2 text-right tabular-nums whitespace-nowrap">{totals.total.toLocaleString()}</td>
-                    <td className="py-3 px-1.5 xl:px-2 text-right tabular-nums whitespace-nowrap bg-emerald-100/70 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300">
+                    <td className="py-3 px-1 xl:px-1.5 text-right tabular-nums whitespace-nowrap">{totals.total.toLocaleString()}</td>
+                    <td className="py-3 px-1 xl:px-1.5 text-right tabular-nums whitespace-nowrap bg-emerald-100/70 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300">
                       {totals.closed.toLocaleString()}
                     </td>
-                    <td className="py-3 px-1.5 xl:px-2 text-right tabular-nums whitespace-nowrap bg-rose-100/70 dark:bg-rose-500/15 text-rose-800 dark:text-rose-300">
+                    <td className="py-3 px-1 xl:px-1.5 text-right tabular-nums whitespace-nowrap bg-rose-100/70 dark:bg-rose-500/15 text-rose-800 dark:text-rose-300">
                       {totals.open.toLocaleString()}
                     </td>
-                    <td className="py-3 px-1.5 xl:px-2 text-right tabular-nums whitespace-nowrap bg-amber-100/70 dark:bg-amber-500/15 text-orange-700 dark:text-orange-300">
+                    <td className="py-3 px-1 xl:px-1.5 text-right tabular-nums whitespace-nowrap bg-amber-100/70 dark:bg-amber-500/15 text-orange-700 dark:text-orange-300">
                       {totals.noEq.toLocaleString()}
                     </td>
-                    <td className="py-3 px-1.5 xl:px-2 text-right tabular-nums whitespace-nowrap bg-amber-100/70 dark:bg-amber-500/15 text-rose-700 dark:text-rose-300">
+                    <td className="py-3 px-1 xl:px-1.5 text-right tabular-nums whitespace-nowrap bg-amber-100/70 dark:bg-amber-500/15 text-rose-700 dark:text-rose-300">
                       {totals.noBom.toLocaleString()}
                     </td>
-                    <td className="py-3 pl-1.5 pr-3 text-right whitespace-nowrap">
+                    <td className="py-3 pl-1 pr-2.5 text-right whitespace-nowrap">
                       <span
-                        className={`inline-block min-w-[60px] text-center px-2 py-1 rounded-xl text-[11px] font-bold tabular-nums ${getRateBadgeClass(totals.rate)}`}
+                        className={`inline-block min-w-[54px] xl:min-w-[58px] text-center px-1.5 xl:px-2 py-1 rounded-xl text-[10.5px] xl:text-[11px] font-bold tabular-nums shadow-sm ${getRateBadgeClass(totals.rate)}`}
                       >
                         {totals.rate.toFixed(2)}%
                       </span>
@@ -1374,38 +1390,61 @@ export default function App() {
             </div>
           </div>
 
-          {/* RIGHT: Horizontal Bar Chart (5 cols) */}
+          {/* RIGHT: Horizontal Bar Chart (Equal 50% width & height) */}
           <div
             ref={chartSectionRef}
-            className="xl:col-span-5 glass-card rounded-3xl shadow-glass dark:shadow-glass-dark p-4 sm:p-5 flex flex-col scroll-mt-4"
+            className="h-full flex flex-col glassy-workspace-card rounded-3xl overflow-hidden scroll-mt-4"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div>
-                <h2 className="font-heading text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <BarChart3 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>% ปิดงานแยกตามแผนก</span>
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  แตะที่แท่งกราฟเพื่อดูรายละเอียดของแผนกนั้น
-                </p>
+            {/* Animated Top Glassy Accent Strip */}
+            <div className="h-1 w-full shrink-0 glassy-accent-strip bg-gradient-to-r from-emerald-400 via-teal-400 to-sky-500" />
+
+            {/* Ambient Floating Glow Orbs */}
+            <div className="pointer-events-none absolute -top-12 -left-10 h-44 w-44 rounded-full bg-emerald-400/20 dark:bg-emerald-500/15 blur-3xl glassy-orb-float-alt" />
+            <div className="pointer-events-none absolute -bottom-14 -right-10 h-44 w-44 rounded-full bg-cyan-400/20 dark:bg-cyan-500/15 blur-3xl glassy-orb-float" />
+
+            {/* Header */}
+            <div className="relative z-10 px-4 sm:px-5 pt-4 pb-3.5 border-b border-white/70 dark:border-slate-700/60 bg-white/40 dark:bg-slate-900/30 flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="h-10 w-10 rounded-2xl glassy-tile glassy-tile-delayed bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-600 text-white shadow-lg shadow-emerald-500/25 flex items-center justify-center shrink-0">
+                    <BarChart3 className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="font-heading text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
+                      % ปิดงานแยกตามแผนก
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      แตะที่แท่งกราฟเพื่อดูรายละเอียดของแผนกนั้น
+                    </p>
+                  </div>
+                </div>
+                <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl glassy-tile bg-emerald-50/85 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-400/30 text-[11px] font-heading font-semibold text-emerald-700 dark:text-emerald-300 shrink-0 tabular-nums">
+                  เฉลี่ย {totals.rate.toFixed(2)}%
+                </span>
               </div>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px] font-medium text-slate-600 dark:text-slate-300">
-                <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-red-800" />0–19%</span>
-                <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-red-500" />20–49%</span>
-                <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-orange-500" />50–69%</span>
-                <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-amber-400" />70–79%</span>
-                <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-green-400" />80–84%</span>
-                <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-green-600" />85–89%</span>
-                <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-sky-500" />90–94%</span>
-                <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-blue-700" />≥95%</span>
+
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-2.5 py-1.5 rounded-xl bg-white/60 dark:bg-slate-800/55 border border-white/80 dark:border-slate-700/60 backdrop-blur-sm text-[10.5px] font-medium text-slate-600 dark:text-slate-300">
+                <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-red-700 to-rose-900 shadow-xs" />0–19%</span>
+                <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-rose-500 to-red-600 shadow-xs" />20–49%</span>
+                <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 shadow-xs" />50–69%</span>
+                <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-yellow-400 to-amber-500 shadow-xs" />70–79%</span>
+                <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-lime-400 to-emerald-400 shadow-xs" />80–84%</span>
+                <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 shadow-xs" />85–89%</span>
+                <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-cyan-500 to-sky-600 shadow-xs" />90–94%</span>
+                <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-blue-600 to-violet-600 shadow-xs" />≥95%</span>
               </div>
             </div>
 
-            <ClosureChart
-              rows={summaryRows}
-              isDark={isDark}
-              onSelectDept={(dept) => setDrillDeptName(dept)}
-            />
+            {/* Inner Frosted Glass Chart Stage */}
+            <div className="relative z-10 flex-1 flex flex-col p-3 sm:p-4">
+              <div className="flex-1 flex flex-col rounded-2xl bg-white/60 dark:bg-slate-900/45 border border-white/85 dark:border-slate-700/60 backdrop-blur-md p-2.5 sm:p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-none">
+                <ClosureChart
+                  rows={summaryRows}
+                  isDark={isDark}
+                  onSelectDept={(dept) => setDrillDeptName(dept)}
+                />
+              </div>
+            </div>
           </div>
         </section>
 

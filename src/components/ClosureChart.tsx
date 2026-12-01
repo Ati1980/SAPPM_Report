@@ -20,7 +20,7 @@ interface ClosureChartProps {
   onSelectDept: (deptName: string) => void;
 }
 
-export const ClosureChart: React.FC<ClosureChartProps> = ({ rows, isDark, onSelectDept }) => {
+export const ClosureChart: React.FC<ClosureChartProps> = React.memo(({ rows, isDark, onSelectDept }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const chartRef = useRef<Chart<'bar'> | null>(null);
   const rowsRef = useRef<DeptSummaryRow[]>(rows);
@@ -228,6 +228,7 @@ export const ClosureChart: React.FC<ClosureChartProps> = ({ rows, isDark, onSele
           indexAxis: 'y',
           responsive: true,
           maintainAspectRatio: false,
+          devicePixelRatio: typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1,
           animation: false,
           layout: {
             padding: {
@@ -407,4 +408,6 @@ export const ClosureChart: React.FC<ClosureChartProps> = ({ rows, isDark, onSele
       <canvas ref={canvasRef} />
     </div>
   );
-};
+});
+
+ClosureChart.displayName = 'ClosureChart';

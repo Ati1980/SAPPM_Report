@@ -352,6 +352,44 @@ tr:hover .rate-badge-glass::after,
   transform: translateX(230%) skewX(-22deg);
 }
 
+.kpi-card-compact {
+  contain: layout style;
+}
+
+.mobile-dept-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 116px;
+}
+
+/* Mobile GPU & Compositor Optimization (< 768px) */
+@media (max-width: 767px) {
+  .glass-card {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    background: rgba(255, 255, 255, 0.94);
+  }
+  .dark .glass-card {
+    background: rgba(15, 23, 42, 0.92);
+  }
+  .glassy-workspace-card {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .glassy-tile {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .glassy-tile::after,
+  .glassy-accent-strip {
+    animation: none;
+  }
+  .glassy-orb-float,
+  .glassy-orb-float-alt {
+    display: none;
+    animation: none;
+  }
+}
+
 /* Respect user reduced motion preferences */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

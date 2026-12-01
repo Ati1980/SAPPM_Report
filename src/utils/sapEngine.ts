@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx';
 import {
   DEFAULT_CODE_MAPPING,
   DEMO_SUMMARY,
@@ -313,7 +312,8 @@ export function computeDashboardData(params: {
   return { summaryRows: displayRows, totals, unmappedCodes, extraDeptRowsCount };
 }
 
-export function exportSummaryToExcel(summaryRows: DeptSummaryRow[]): void {
+export async function exportSummaryToExcel(summaryRows: DeptSummaryRow[]): Promise<void> {
+  const XLSX = await import('xlsx');
   const rows = summaryRows.map((r, i) => ({
     ลำดับ: i + 1,
     แผนก: r.department,
@@ -334,7 +334,8 @@ export function exportSummaryToExcel(summaryRows: DeptSummaryRow[]): void {
   XLSX.writeFile(wb, filename);
 }
 
-export function exportDepartmentToExcel(deptName: string, records: MORecord[]): void {
+export async function exportDepartmentToExcel(deptName: string, records: MORecord[]): Promise<void> {
+  const XLSX = await import('xlsx');
   const rows = records.map((r, i) => ({
     ลำดับ: i + 1,
     แผนก: r.department || deptName,

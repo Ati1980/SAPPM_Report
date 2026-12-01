@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx';
 import type { MORecord, ParsedSheetInfo } from '../types/sap.ts';
 
 export const COLUMN_ALIASES: Record<string, string[]> = {
@@ -58,7 +57,8 @@ function formatCellDate(val: unknown): string {
   return String(val).trim();
 }
 
-export function parseSapWorkbookBytes(data: Uint8Array): ParsedSheetInfo[] {
+export async function parseSapWorkbookBytes(data: Uint8Array): Promise<ParsedSheetInfo[]> {
+  const XLSX = await import('xlsx');
   const workbook = XLSX.read(data, { type: 'array', cellDates: true });
   const validSheets: ParsedSheetInfo[] = [];
 

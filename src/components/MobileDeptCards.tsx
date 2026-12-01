@@ -24,7 +24,7 @@ const MobileDeptCardItem: React.FC<{
       transition={{ type: 'spring', stiffness: 500, damping: 28 }}
       onPointerDown={spawnRipple}
       onClick={onSelect}
-      className="relative overflow-hidden w-full text-left rounded-2xl bg-white/90 dark:bg-slate-800/75 border border-slate-200/80 dark:border-slate-700/70 p-3.5 shadow-sm active:bg-sky-50/70 dark:active:bg-sky-500/10 cursor-pointer"
+      className="mobile-dept-card relative overflow-hidden w-full text-left rounded-2xl bg-white/95 dark:bg-slate-800/85 border border-slate-200/80 dark:border-slate-700/70 p-3 shadow-sm active:bg-sky-50/70 dark:active:bg-sky-500/10 cursor-pointer"
     >
       {/* Pointer-Origin Ripple */}
       {ripples.map((r) => (
@@ -100,7 +100,7 @@ const MobileDeptCardItem: React.FC<{
   );
 };
 
-export const MobileDeptCards: React.FC<MobileDeptCardsProps> = ({ rows, onSelectDept }) => {
+export const MobileDeptCards: React.FC<MobileDeptCardsProps> = React.memo(({ rows, onSelectDept }) => {
   if (rows.length === 0) {
     return (
       <div className="py-10 text-center text-slate-400 text-sm">
@@ -110,7 +110,7 @@ export const MobileDeptCards: React.FC<MobileDeptCardsProps> = ({ rows, onSelect
   }
 
   return (
-    <div className="space-y-2.5 p-3">
+    <div className="space-y-2 p-2.5">
       {rows.map((r, idx) => (
         <MobileDeptCardItem
           key={r.department}
@@ -121,4 +121,6 @@ export const MobileDeptCards: React.FC<MobileDeptCardsProps> = ({ rows, onSelect
       ))}
     </div>
   );
-};
+});
+
+MobileDeptCards.displayName = 'MobileDeptCards';

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertTriangle,
@@ -67,18 +67,41 @@ import {
 } from './services/sapFirestoreService';
 import { TactileButton } from './components/TactileButton';
 import { ClosureChart } from './components/ClosureChart';
-import { AdminAuthModal } from './components/AdminAuthModal';
-import { DrillDownModal } from './components/DrillDownModal';
-import { MappingModal } from './components/MappingModal';
 import { MobileDeptCards } from './components/MobileDeptCards';
 import { MobileBottomNav, type MobileNavSection } from './components/MobileBottomNav';
+
+const AdminAuthModal = lazy(() =>
+  import('./components/AdminAuthModal').then((m) => ({ default: m.AdminAuthModal }))
+);
+const DrillDownModal = lazy(() =>
+  import('./components/DrillDownModal').then((m) => ({ default: m.DrillDownModal }))
+);
+const MappingModal = lazy(() =>
+  import('./components/MappingModal').then((m) => ({ default: m.MappingModal }))
+);
+
+const LiveThaiClock: React.FC = React.memo(() => {
+  const [clockText, setClockText] = useState<string>(() => getThaiTimestamp());
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setClockText(getThaiTimestamp());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <span className="inline-flex items-center gap-1.5 font-medium text-blue-700 dark:text-sky-400">
+      <Clock className="h-3.5 w-3.5 shrink-0" />
+      <span className="tabular-nums">{clockText}</span>
+    </span>
+  );
+});
+LiveThaiClock.displayName = 'LiveThaiClock';
 
 export default function App() {
   // Theme state
   const [isDark, setIsDark] = useState<boolean>(() => safeStorageGet(THEME_KEY) === 'dark');
-
-  // Clock
-  const [clockText, setClockText] = useState<string>(() => getThaiTimestamp());
 
   // Admin & Modals
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -147,14 +170,6 @@ export default function App() {
       meta.setAttribute('content', isDark ? '#070d19' : '#f4f7fb');
     }
   }, [isDark]);
-
-  // Live Thai Clock
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setClockText(getThaiTimestamp());
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   // Firebase Auth listener & Admin role verification
   useEffect(() => {
@@ -477,13 +492,16 @@ export default function App() {
   const handleRefresh = useCallback(() => {
     setRefreshRotation((r) => r + 360);
     setCodeMapping(loadSavedCodeMapping());
-    setClockText(getThaiTimestamp());
     showToast('รีเฟรชข้อมูลเรียบร้อยแล้ว', 'success');
   }, [showToast]);
 
-  const handleExportSummary = useCallback(() => {
+  const handleSelectDept = useCallback((dept: string) => {
+    setDrillDeptName(dept);
+  }, []);
+
+  const handleExportSummary = useCallback(async () => {
     try {
-      exportSummaryToExcel(summaryRows);
+      await exportSummaryToExcel(summaryRows);
       showToast('ส่งออกไฟล์สรุป Excel (.xlsx) สำเร็จ', 'success');
     } catch (err) {
       console.error(err);
@@ -492,9 +510,9 @@ export default function App() {
   }, [summaryRows, showToast]);
 
   const handleExportDept = useCallback(
-    (deptName: string, records: MORecord[]) => {
+    async (deptName: string, records: MORecord[]) => {
       try {
-        exportDepartmentToExcel(deptName, records);
+        await exportDepartmentToExcel(deptName, records);
         showToast(`ส่งออกข้อมูลแผนก ${deptName} สำเร็จ`, 'success');
       } catch (err) {
         console.error(err);
@@ -654,10 +672,7 @@ export default function App() {
                 </span>
               </h1>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-xs sm:text-sm">
-                <span className="inline-flex items-center gap-1.5 font-medium text-blue-700 dark:text-sky-400">
-                  <Clock className="h-3.5 w-3.5 shrink-0" />
-                  <span className="tabular-nums">{clockText}</span>
-                </span>
+                <LiveThaiClock />
 
                 {!isDemo && (
                   <>
@@ -944,38 +959,38 @@ export default function App() {
           )}
         </AnimatePresence>
 
-        {/* ==================== 5 EXECUTIVE KPI CARDS ==================== */}
-        <section ref={overviewRef} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3 scroll-mt-4">
-          {/* Card 1: Manual & Maint.Plan Split */}
-          <div className="glass-card rounded-2xl p-3 sm:p-3.5 shadow-glass dark:shadow-glass-dark hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between">
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="font-heading text-xs font-semibold text-slate-500 dark:text-slate-400">
+        {/* ==================== 5 COMPACT EXECUTIVE KPI CARDS ==================== */}
+        <section ref={overviewRef} className="grid grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-2.5 scroll-mt-4">
+          {/* Card 1: Manual & Maintenance Plan Split */}
+          <div className="col-span-2 lg:col-span-1 kpi-card-compact glass-card rounded-2xl p-2.5 sm:p-3 shadow-glass dark:shadow-glass-dark hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-1">
+              <span className="font-heading text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300">
                 ประเภทการเปิด MO
               </span>
-              <div className="h-7 w-7 rounded-xl bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+              <div className="h-6 w-6 rounded-lg bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
                 <Layers className="h-3.5 w-3.5" />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-1.5 my-0.5">
-              <div className="glassy-tile rounded-xl bg-sky-50/75 dark:bg-sky-500/15 border border-sky-200/75 dark:border-sky-400/25 px-2.5 py-1.5">
-                <div className="text-[10px] sm:text-[10.5px] font-semibold text-sky-700 dark:text-sky-300 tracking-tight truncate">
+            <div className="grid grid-cols-2 gap-1.5">
+              <div className="glassy-tile rounded-xl bg-sky-50/85 dark:bg-sky-500/15 border border-sky-200/80 dark:border-sky-400/25 px-2 py-1">
+                <div className="text-[10px] font-bold text-sky-700 dark:text-sky-300 tracking-tight truncate">
                   Manual
                 </div>
-                <div className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-tight mt-0.5 tabular-nums">
+                <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white leading-tight mt-0.5 tabular-nums">
                   {totals.manual.toLocaleString()}
                 </div>
               </div>
-              <div className="glassy-tile glassy-tile-delayed rounded-xl bg-violet-50/75 dark:bg-violet-500/15 border border-violet-200/75 dark:border-violet-400/25 px-2.5 py-1.5">
-                <div className="text-[10px] sm:text-[10.5px] font-semibold text-violet-700 dark:text-violet-300 tracking-tight truncate">
+              <div className="glassy-tile glassy-tile-delayed rounded-xl bg-violet-50/85 dark:bg-violet-500/15 border border-violet-200/80 dark:border-violet-400/25 px-2 py-1">
+                <div className="text-[10px] font-bold text-violet-700 dark:text-violet-300 tracking-tight truncate">
                   Maintenance Plan
                 </div>
-                <div className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-tight mt-0.5 tabular-nums">
+                <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white leading-tight mt-0.5 tabular-nums">
                   {totals.maintPlan.toLocaleString()}
                 </div>
               </div>
             </div>
-            <div className="mt-2">
-              <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden flex">
+            <div className="mt-1.5">
+              <div className="h-1 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden flex">
                 <div
                   className="h-full bg-gradient-to-r from-sky-500 to-blue-600 transition-all duration-700"
                   style={{ width: `${manualPct.toFixed(1)}%` }}
@@ -985,29 +1000,29 @@ export default function App() {
                   style={{ width: `${planPct.toFixed(1)}%` }}
                 />
               </div>
-              <div className="flex justify-between text-[10.5px] text-slate-500 dark:text-slate-400 mt-1 font-medium tabular-nums">
+              <div className="flex justify-between text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 font-semibold tabular-nums">
                 <span>Manual {manualPct.toFixed(1)}%</span>
                 <span>Plan {planPct.toFixed(1)}%</span>
               </div>
             </div>
           </div>
 
-          {/* Card 2: Total MO 2569 */}
-          <div className="glass-card rounded-2xl p-3 sm:p-3.5 shadow-glass dark:shadow-glass-dark hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between">
-            <div className="flex items-center justify-between">
-              <span className="font-heading text-xs font-semibold text-slate-500 dark:text-slate-400">
+          {/* Card 2: Total MO */}
+          <div className="col-span-1 kpi-card-compact glass-card rounded-2xl p-2.5 sm:p-3 shadow-glass dark:shadow-glass-dark hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-1">
+              <span className="font-heading text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 truncate">
                 จำนวน MO
               </span>
-              <div className="h-7 w-7 rounded-xl bg-sky-100 dark:bg-sky-500/20 text-sky-600 dark:text-sky-400 flex items-center justify-center">
-                <ClipboardList className="h-4 w-4" />
+              <div className="h-6 w-6 rounded-lg bg-sky-100 dark:bg-sky-500/20 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                <ClipboardList className="h-3.5 w-3.5" />
               </div>
             </div>
-            <div className="my-1.5">
-              <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-none tabular-nums">
+            <div className="my-1">
+              <div className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-none tabular-nums">
                 {totals.total.toLocaleString()}
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                ใบสั่งซ่อมทั้งหมดในขอบเขตรายงาน
+              <p className="text-[10px] sm:text-[10.5px] font-medium text-slate-500 dark:text-slate-400 mt-1 truncate">
+                ใบสั่งซ่อมทั้งหมด
               </p>
             </div>
             <div className="h-1 w-full rounded-full bg-sky-100 dark:bg-sky-900/40 overflow-hidden">
@@ -1016,21 +1031,21 @@ export default function App() {
           </div>
 
           {/* Card 3: Closed MO */}
-          <div className="glass-card rounded-2xl p-3 sm:p-3.5 shadow-glass dark:shadow-glass-dark hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between">
-            <div className="flex items-center justify-between">
-              <span className="font-heading text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <div className="col-span-1 kpi-card-compact glass-card rounded-2xl p-2.5 sm:p-3 shadow-glass dark:shadow-glass-dark hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-1">
+              <span className="font-heading text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 truncate">
                 ปิดงาน
               </span>
-              <div className="h-7 w-7 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                <CheckCircle2 className="h-4 w-4" />
+              <div className="h-6 w-6 rounded-lg bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="h-3.5 w-3.5" />
               </div>
             </div>
-            <div className="my-1.5">
-              <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tracking-tight leading-none tabular-nums">
+            <div className="my-1">
+              <div className="text-xl sm:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 tracking-tight leading-none tabular-nums">
                 {totals.closed.toLocaleString()}
               </div>
-              <p className="text-[11px] text-emerald-700/80 dark:text-emerald-300/80 mt-1 font-medium">
-                สถานะ TECO / CLSD / CAN
+              <p className="text-[10px] sm:text-[10.5px] text-emerald-700/90 dark:text-emerald-300/90 mt-1 font-semibold truncate">
+                TECO / CLSD / CAN
               </p>
             </div>
             <div className="h-1 w-full rounded-full bg-emerald-100 dark:bg-emerald-900/40 overflow-hidden">
@@ -1042,21 +1057,21 @@ export default function App() {
           </div>
 
           {/* Card 4: Open MO */}
-          <div className="glass-card rounded-2xl p-3 sm:p-3.5 shadow-glass dark:shadow-glass-dark hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between">
-            <div className="flex items-center justify-between">
-              <span className="font-heading text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <div className="col-span-1 kpi-card-compact glass-card rounded-2xl p-2.5 sm:p-3 shadow-glass dark:shadow-glass-dark hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-1">
+              <span className="font-heading text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 truncate">
                 ยังไม่ปิด MO
               </span>
-              <div className="h-7 w-7 rounded-xl bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center">
-                <AlertTriangle className="h-4 w-4" />
+              <div className="h-6 w-6 rounded-lg bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                <AlertTriangle className="h-3.5 w-3.5" />
               </div>
             </div>
-            <div className="my-1.5">
-              <div className="text-2xl sm:text-3xl font-extrabold text-rose-600 dark:text-rose-400 tracking-tight leading-none tabular-nums">
+            <div className="my-1">
+              <div className="text-xl sm:text-2xl font-extrabold text-rose-600 dark:text-rose-400 tracking-tight leading-none tabular-nums">
                 {totals.open.toLocaleString()}
               </div>
-              <p className="text-[11px] text-rose-600/80 dark:text-rose-300/80 mt-1 font-medium tabular-nums">
-                คิดเป็น {openPct.toFixed(2)}% ของทั้งหมด
+              <p className="text-[10px] sm:text-[10.5px] text-rose-600/90 dark:text-rose-300/90 mt-1 font-semibold tabular-nums truncate">
+                {openPct.toFixed(2)}% ของทั้งหมด
               </p>
             </div>
             <div className="h-1 w-full rounded-full bg-rose-100 dark:bg-rose-900/40 overflow-hidden">
@@ -1067,20 +1082,21 @@ export default function App() {
             </div>
           </div>
 
-          {/* Card 5: % ปิด MO 69 with Circular Ring */}
-          <div className="sm:col-span-2 lg:col-span-1 rounded-2xl p-3 sm:p-3.5 bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700 text-white shadow-xl shadow-emerald-600/25 hover:-translate-y-0.5 transition duration-200 flex items-center justify-between gap-2.5 relative overflow-hidden">
-            <div className="absolute -right-6 -bottom-6 h-24 w-24 rounded-full bg-white/10 blur-xl pointer-events-none" />
-            <div className="z-10">
-              <span className="font-heading text-xs font-semibold text-emerald-100">% ปิด MO</span>
-              <div className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-none mt-1 tabular-nums">
+          {/* Card 5: % ปิด MO with Compact Circular Ring */}
+          <div className="col-span-1 kpi-card-compact rounded-2xl p-2.5 sm:p-3 bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700 text-white shadow-lg shadow-emerald-600/25 hover:-translate-y-0.5 transition duration-200 flex items-center justify-between gap-2 relative overflow-hidden">
+            <div className="z-10 min-w-0">
+              <span className="font-heading text-[11px] sm:text-xs font-bold text-emerald-50 block truncate">
+                % ปิด MO
+              </span>
+              <div className="text-xl sm:text-2xl font-extrabold tracking-tight leading-none mt-1 tabular-nums">
                 {totals.rate.toFixed(2)}%
               </div>
-              <div className="mt-1.5 text-[11px] font-medium text-emerald-100">
+              <div className="mt-1 text-[10px] sm:text-[10.5px] font-semibold text-emerald-100 truncate">
                 เป้าหมาย 90%
               </div>
             </div>
-            <div className="relative h-14 w-14 sm:h-16 sm:w-16 shrink-0 z-10">
-              <svg className="h-14 w-14 sm:h-16 sm:w-16" viewBox="0 0 80 80">
+            <div className="relative h-11 w-11 sm:h-12 sm:w-12 shrink-0 z-10">
+              <svg className="h-11 w-11 sm:h-12 sm:w-12" viewBox="0 0 80 80">
                 <circle cx="40" cy="40" r="32" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="7" />
                 <circle
                   className="progress-ring-circle"
@@ -1096,7 +1112,7 @@ export default function App() {
                 />
               </svg>
               <div className="absolute inset-0 flex items-center justify-center">
-                <TrendingUp className="h-5 w-5 text-white" />
+                <TrendingUp className="h-4 w-4 text-white" />
               </div>
             </div>
           </div>
@@ -1241,7 +1257,7 @@ export default function App() {
 
             {/* Mobile Card View (< md & mobileDeptView === 'cards') */}
             <div className={mobileDeptView === 'cards' ? 'md:hidden relative z-10' : 'hidden'}>
-              <MobileDeptCards rows={summaryRows} onSelectDept={(dept) => setDrillDeptName(dept)} />
+              <MobileDeptCards rows={summaryRows} onSelectDept={handleSelectDept} />
               <div className="px-4 py-3 bg-white/75 dark:bg-slate-800/80 border-t border-white/70 dark:border-slate-700 flex items-center justify-between text-xs font-heading font-bold backdrop-blur-md">
                 <span>รวมทั้งหมด ({summaryRows.length} แผนก) · {totals.total.toLocaleString()} MO</span>
                 <span className={`px-2.5 py-1 rounded-xl text-xs font-bold tabular-nums ${getRateBadgeClass(totals.rate)}`}>
@@ -1441,7 +1457,7 @@ export default function App() {
                 <ClosureChart
                   rows={summaryRows}
                   isDark={isDark}
-                  onSelectDept={(dept) => setDrillDeptName(dept)}
+                  onSelectDept={handleSelectDept}
                 />
               </div>
             </div>
@@ -1461,48 +1477,56 @@ export default function App() {
         onExport={handleExportSummary}
       />
 
-      {/* Modals / Mobile Bottom Sheets */}
-      <AdminAuthModal
-        isOpen={isAdminModalOpen}
-        user={firebaseUser}
-        isAdmin={isAdmin}
-        isCheckingRole={isCheckingAdminRole}
-        onClose={() => setIsAdminModalOpen(false)}
-        onSignInGoogle={handleSignInGoogle}
-        onSignOut={handleAdminLogout}
-      />
+      {/* Modals / Mobile Bottom Sheets (Lazy-Loaded for faster mobile initial load) */}
+      <Suspense fallback={null}>
+        {isAdminModalOpen && (
+          <AdminAuthModal
+            isOpen={isAdminModalOpen}
+            user={firebaseUser}
+            isAdmin={isAdmin}
+            isCheckingRole={isCheckingAdminRole}
+            onClose={() => setIsAdminModalOpen(false)}
+            onSignInGoogle={handleSignInGoogle}
+            onSignOut={handleAdminLogout}
+          />
+        )}
 
-      <DrillDownModal
-        deptRow={activeDrillRow}
-        isDemo={isDemo}
-        isAdmin={isAdmin}
-        onClose={() => setDrillDeptName(null)}
-        onExportDept={handleExportDept}
-        onRequestAdmin={() => setIsAdminModalOpen(true)}
-      />
+        {activeDrillRow && (
+          <DrillDownModal
+            deptRow={activeDrillRow}
+            isDemo={isDemo}
+            isAdmin={isAdmin}
+            onClose={() => setDrillDeptName(null)}
+            onExportDept={handleExportDept}
+            onRequestAdmin={() => setIsAdminModalOpen(true)}
+          />
+        )}
 
-      <MappingModal
-        isOpen={isMappingModalOpen}
-        codeMapping={codeMapping}
-        unmappedCodes={unmappedCodes}
-        onClose={() => setIsMappingModalOpen(false)}
-        onSaveEntry={(code, dept) => {
-          const updated = { ...codeMapping, [code]: dept };
-          persistCodeMapping(updated);
-          showToast(`บันทึกการจับคู่ ${code} → ${dept} เรียบร้อย`, 'success');
-        }}
-        onDeleteEntry={(code) => {
-          const updated = { ...codeMapping };
-          delete updated[code];
-          persistCodeMapping(updated);
-          showToast(`ลบการจับคู่ ${code} แล้ว`, 'info');
-        }}
-        onResetDefaults={() => {
-          const reset = { ...DEFAULT_CODE_MAPPING };
-          persistCodeMapping(reset);
-          showToast('คืนค่าเริ่มต้น 92 Code เรียบร้อยแล้ว', 'info');
-        }}
-      />
+        {isMappingModalOpen && (
+          <MappingModal
+            isOpen={isMappingModalOpen}
+            codeMapping={codeMapping}
+            unmappedCodes={unmappedCodes}
+            onClose={() => setIsMappingModalOpen(false)}
+            onSaveEntry={(code, dept) => {
+              const updated = { ...codeMapping, [code]: dept };
+              persistCodeMapping(updated);
+              showToast(`บันทึกการจับคู่ ${code} → ${dept} เรียบร้อย`, 'success');
+            }}
+            onDeleteEntry={(code) => {
+              const updated = { ...codeMapping };
+              delete updated[code];
+              persistCodeMapping(updated);
+              showToast(`ลบการจับคู่ ${code} แล้ว`, 'info');
+            }}
+            onResetDefaults={() => {
+              const reset = { ...DEFAULT_CODE_MAPPING };
+              persistCodeMapping(reset);
+              showToast('คืนค่าเริ่มต้น 92 Code เรียบร้อยแล้ว', 'info');
+            }}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }
